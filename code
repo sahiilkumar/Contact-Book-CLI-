@@ -1,0 +1,369 @@
+"""
+Simple Contact Book (CLI)
+
+Features:
+- Add, search, update, delete contacts stored in a dictionary.
+- Uses sets to detect duplicate phone numbers across contacts.
+
+Run: python contact_book.py
+"""
+
+from typing import Dict, Set
+
+
+contacts: Dict[str, Dict[str, Set[str]]] = {}
+# A global set of all phone numbers to detect duplicates across contacts
+all_numbers: Set[str] = set()
+
+
+def normalize_number(number: str) -> str:
+    return number.strip()
+
+
+def add_contact(name: str, number: str) -> bool:
+    name = name.strip()
+    number = normalize_number(number)
+    if not name or not number:
+        return False
+
+    # If number already exists under a different contact, reject it
+    owner = find_contact_by_number(number)
+    if owner and owner != name:
+        return False
+
+    if name not in contacts:
+        contacts[name] = {"numbers": set()}
+
+    if number in contacts[name]["numbers"]:
+        return False
+
+    contacts[name]["numbers"].add(number)
+    all_numbers.add(number)
+    return True
+
+
+def find_contact_by_number(number: str):
+    number = normalize_number(number)
+    for name, data in contacts.items():
+        if number in data.get("numbers", set()):
+            return name
+    return None
+
+
+def search_contacts(query: str):
+    query = query.strip()
+    results = {}
+    # exact name match
+    if query in contacts:
+        results[query] = contacts[query]
+        return results
+
+    # search by number
+    owner = find_contact_by_number(query)
+    if owner:
+        results[owner] = contacts[owner]
+        return results
+
+    # partial name search (case-insensitive)
+    qlow = query.lower()
+    for name, data in contacts.items():
+        if qlow in name.lower():
+            results[name] = data
+    return results
+
+
+def update_contact(name: str, new_name: str = None, add_number: str = None, remove_number: str = None) -> bool:
+    name = name.strip()
+    if name not in contacts:
+        return False
+
+    if new_name:
+        new_name = new_name.strip()
+        if not new_name:
+            return False
+        # Move data to new key
+        contacts[new_name] = contacts.pop(name)
+        name = new_name
+
+    if add_number:
+        num = normalize_number(add_number)
+        owner = find_contact_by_number(num)
+        if owner and owner != name:
+            return False
+        contacts[name]["numbers"].add(num)
+        all_numbers.add(num)
+
+    if remove_number:
+        num = normalize_number(remove_number)
+        if num in contacts[name]["numbers"]:
+            contacts[name]["numbers"].remove(num)
+            # remove from global set if no other contact has it
+            if not find_contact_by_number(num):
+                all_numbers.discard(num)
+
+    # If a contact ends up with no numbers, keep it (could be extended to delete)
+    return True
+
+
+def delete_contact(name: str) -> bool:
+    name = name.strip()
+    if name not in contacts:
+        return False
+    # remove numbers from global index
+    for num in contacts[name]["numbers"]:
+        if not any(num in c.get("numbers", set()) for n, c in contacts.items() if n != name):
+            all_numbers.discard(num)
+    del contacts[name]
+    return True
+
+
+def list_contacts() -> Dict[str, Dict[str, Set[str]]]:
+    return contacts
+
+
+def _print_contact(name: str, data: Dict[str, Set[str]]):
+    print(f"{name}")
+    for num in sorted(data.get("numbers", [])):
+        print(f"  - {num}")
+
+
+def main():
+    print("=== Contact Book CLI ===")
+    while True:
+        print("\n1. Add Contact")
+        print("2. Search Contact")
+        print("3. Update Contact")
+        print("4. Delete Contact")
+        print("5. List Contacts")
+        print("6. Exit")
+
+        choice = input("Choose an option (1-6): ").strip()
+
+        if choice == "1":
+            name = input("Contact name: ").strip()
+            number = input("Phone number: ").strip()
+            if add_contact(name, number):
+                print("Contact added.")
+            else:
+                print("Failed to add contact — number may be duplicate or input invalid.")
+
+        elif choice == "2":
+            q = input("Search by name or number: ").strip()
+            res = search_contacts(q)
+            if not res:
+                print("No contacts found.")
+            else:
+                for n, d in res.items():
+                    _print_contact(n, d)
+
+        elif choice == "3":
+            name = input("Existing contact name: ").strip()
+            if name not in contacts:
+                print("Contact not found.")
+                continue
+            print("Leave fields empty to skip.")
+            new_name = input("New name: ").strip()
+            add_num = input("Number to add: ").strip()
+            rem_num = input("Number to remove: ").strip()
+            ok = update_contact(name, new_name or None, add_num or None, rem_num or None)
+            if ok:
+                print("Contact updated.")
+            else:
+                print("Update failed — possible duplicate number or invalid input.")
+
+        elif choice == "4":
+            name = input("Contact name to delete: ").strip()
+            if delete_contact(name):
+                print("Contact deleted.")
+            else:
+                print("Contact not found.")
+
+        elif choice == "5":
+            if not contacts:
+                print("No contacts.")
+            else:
+                for n, d in sorted(contacts.items()):
+                    _print_contact(n, d)
+
+        elif choice == "6":
+            print("Goodbye.")
+            break
+
+        else:
+            print("Invalid option — choose 1-6.")
+
+
+if __name__ == "__main__":
+    main()
+class ContactBook:
+    """A CLI-based contact book application using dictionary and sets."""
+    
+    def __init__(self):
+        self.contacts = {}  # Dictionary to store contacts: {name: {phone, email, address}}
+        self.phone_numbers = set()  # Set to track phone numbers for duplicate detection
+    
+    def add_contact(self, name, phone, email="", address=""):
+        """Add a new contact to the contact book."""
+        if name in self.contacts:
+            print(f"❌ Contact '{name}' already exists!")
+            return False
+        
+        if phone in self.phone_numbers:
+            print(f"❌ Phone number '{phone}' is already in use!")
+            return False
+        
+        self.contacts[name] = {
+            'phone': phone,
+            'email': email,
+            'address': address
+        }
+        self.phone_numbers.add(phone)
+        print(f"✅ Contact '{name}' added successfully!")
+        return True
+    
+    def search_contact(self, name):
+        """Search for a contact by name."""
+        if name in self.contacts:
+            contact = self.contacts[name]
+            print(f"\n📇 Contact Found:")
+            print(f"  Name: {name}")
+            print(f"  Phone: {contact['phone']}")
+            print(f"  Email: {contact['email']}")
+            print(f"  Address: {contact['address']}\n")
+            return True
+        else:
+            print(f"❌ Contact '{name}' not found!")
+            return False
+    
+    def update_contact(self, name, phone=None, email=None, address=None):
+        """Update an existing contact's information."""
+        if name not in self.contacts:
+            print(f"❌ Contact '{name}' not found!")
+            return False
+        
+        # Check if new phone number is already in use
+        if phone and phone != self.contacts[name]['phone'] and phone in self.phone_numbers:
+            print(f"❌ Phone number '{phone}' is already in use!")
+            return False
+        
+        # Update phone number and set
+        if phone:
+            old_phone = self.contacts[name]['phone']
+            self.phone_numbers.remove(old_phone)
+            self.phone_numbers.add(phone)
+            self.contacts[name]['phone'] = phone
+        
+        if email:
+            self.contacts[name]['email'] = email
+        
+        if address:
+            self.contacts[name]['address'] = address
+        
+        print(f"✅ Contact '{name}' updated successfully!")
+        return True
+    
+    def delete_contact(self, name):
+        """Delete a contact from the contact book."""
+        if name not in self.contacts:
+            print(f"❌ Contact '{name}' not found!")
+            return False
+        
+        phone = self.contacts[name]['phone']
+        self.phone_numbers.remove(phone)
+        del self.contacts[name]
+        print(f"✅ Contact '{name}' deleted successfully!")
+        return True
+    
+    def list_all_contacts(self):
+        """Display all contacts in the contact book."""
+        if not self.contacts:
+            print("📋 Contact book is empty!")
+            return
+        
+        print("\n" + "="*60)
+        print("📋 ALL CONTACTS")
+        print("="*60)
+        for i, (name, contact) in enumerate(self.contacts.items(), 1):
+            print(f"{i}. Name: {name}")
+            print(f"   Phone: {contact['phone']}")
+            print(f"   Email: {contact['email']}")
+            print(f"   Address: {contact['address']}")
+            print("-"*60)
+        print()
+    
+    def get_duplicate_check_status(self):
+        """Show current phone numbers being tracked."""
+        print(f"\n📱 Phone Numbers in Use: {self.phone_numbers}")
+        print(f"📊 Total Contacts: {len(self.contacts)}\n")
+
+
+def display_menu():
+    """Display the main menu."""
+    print("\n" + "="*60)
+    print("📞 CONTACT BOOK MANAGEMENT SYSTEM")
+    print("="*60)
+    print("1. ➕ Add Contact")
+    print("2. 🔍 Search Contact")
+    print("3. ✏️  Update Contact")
+    print("4. 🗑️  Delete Contact")
+    print("5. 📋 List All Contacts")
+    print("6. 📊 Show Duplicate Detection Status")
+    print("7. 🚪 Exit")
+    print("="*60)
+
+
+def main():
+    """Main function to run the contact book CLI."""
+    contact_book = ContactBook()
+    
+    while True:
+        display_menu()
+        choice = input("Enter your choice (1-7): ").strip()
+        
+        if choice == '1':
+            print("\n--- Add Contact ---")
+            name = input("Enter name: ").strip()
+            phone = input("Enter phone number: ").strip()
+            email = input("Enter email (optional): ").strip()
+            address = input("Enter address (optional): ").strip()
+            contact_book.add_contact(name, phone, email, address)
+        
+        elif choice == '2':
+            print("\n--- Search Contact ---")
+            name = input("Enter name to search: ").strip()
+            contact_book.search_contact(name)
+        
+        elif choice == '3':
+            print("\n--- Update Contact ---")
+            name = input("Enter name to update: ").strip()
+            print("(Leave blank to skip updating a field)")
+            phone = input("Enter new phone number (optional): ").strip() or None
+            email = input("Enter new email (optional): ").strip() or None
+            address = input("Enter new address (optional): ").strip() or None
+            contact_book.update_contact(name, phone, email, address)
+        
+        elif choice == '4':
+            print("\n--- Delete Contact ---")
+            name = input("Enter name to delete: ").strip()
+            confirm = input(f"Are you sure you want to delete '{name}'? (yes/no): ").strip().lower()
+            if confirm == 'yes':
+                contact_book.delete_contact(name)
+            else:
+                print("❌ Deletion cancelled.")
+        
+        elif choice == '5':
+            contact_book.list_all_contacts()
+        
+        elif choice == '6':
+            contact_book.get_duplicate_check_status()
+        
+        elif choice == '7':
+            print("\n👋 Thank you for using Contact Book! Goodbye!\n")
+            break
+        
+        else:
+            print("❌ Invalid choice! Please try again.")
+
+
+if __name__ == "__main__":
+    main()
